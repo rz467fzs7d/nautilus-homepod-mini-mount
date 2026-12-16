@@ -121,6 +121,24 @@ def envelope_tests(mesh, ax):
     return checks
 
 
+def shoulder_tests(mesh):
+    """Detect local dents and broad slope rebounds invisible to absolute turn limits."""
+    yy = np.arange(80.0, 94.01, 0.5)
+    xx = np.arange(22.0, 35.01, 0.5)
+    turns = []
+    for sign in (-1, 1):
+        heights = np.array([profile(mesh, sign * x, yy) for x in xx])
+        angle = np.degrees(np.arctan((heights[4:] - heights[:-4]) / 2))
+        turns.append(float(np.max(angle[4:] - angle[:-4])))
+    top = silhouette(mesh, np.arange(76.0, 109.0, 2.0))
+    rebound = float(np.max(np.diff(top, 2)))
+    return {
+        "reverse_turn_deg": turns,
+        "rise_rebound_mm": rebound,
+        "failed": not (all(t <= 0 for t in turns) and rebound <= 0.025),
+    }
+
+
 def audit(path, expected_parts=None):
     path = Path(path)
     raw = tm.load(path)
@@ -165,10 +183,14 @@ def audit(path, expected_parts=None):
     bad = [k for k, d in data.items() if d["failed"]] + [
         f"{k} deg" for k, d in outlines.items() if d["failed"]
     ]
+    shoulders = shoulder_tests(mesh)
+    print(shoulders)
+    if shoulders["failed"]:
+        bad.append("shoulder reversal")
     worst = {k: float(max(d[k] for d in data.values())) for k in LIMITS}
     fig.suptitle(
         ("FAIL" if bad else "PASS")
-        + f"   /   {path.stem}    +    26 sections + 5 outlines",
+        + f"   /   {path.stem}    +    26 sections + 5 outlines + shoulder sweep",
         weight="bold",
         fontsize=17,
         color="#ce392a" if bad else "#086563",
@@ -185,7 +207,13 @@ def audit(path, expected_parts=None):
     plt.close(fig)
     path.with_suffix(".json").write_text(
         json.dumps(
-            {"limits": LIMITS, "worst": worst, "profiles": data, "outlines": outlines},
+            {
+                "limits": LIMITS,
+                "worst": worst,
+                "profiles": data,
+                "outlines": outlines,
+                "shoulders": shoulders,
+            },
             indent=2,
         )
     )

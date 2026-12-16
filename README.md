@@ -6,7 +6,7 @@ A one-piece HomePod mini cradle for custom mounts and bases. The IKEA SYMFONISK 
 
 ## 通用一体版 · Unmounted
 
-![One-piece shell, front and back](docs/unmounted.png)
+![Unmounted v46.2: side, front and back](docs/unmounted-v46.2.png)
 
 [下载通用 STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-unmounted.stl) · [剖面检查](docs/Nautilus-unmounted.png)
 
@@ -14,7 +14,7 @@ A one-piece HomePod mini cradle for custom mounts and bases. The IKEA SYMFONISK 
 
 ## 宜家立柱版 · SYMFONISK
 
-![SYMFONISK variant](docs/mount.png)
+![SYMFONISK v46.2: side, front and back](docs/symfonisk-v46.2.png)
 
 [下载 SYMFONISK STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-symfonisk.stl) · [剖面检查](docs/Nautilus-symfonisk.png)
 
@@ -33,6 +33,9 @@ python model.py                         # 默认：无安装结构
 python model.py --variant symfonisk     # 仅立柱版
 python model.py --variant all           # 两版一起构建
 python -m unittest -v check_variants    # 双版本结构回归
+# 可选：从两个构建产物重新渲染 README 三视图
+python -m pip install vtk
+python render.py v46.2
 ```
 
 - [model.py](model.py) 的通用输入是带下托、未经立柱切割的 [unmounted.stl](assets/unmounted.stl)。宜家分支从已加工的 [S37 网格](assets/base.stl) 起步。两者共用肩部、窗口、圆托、10 mm 内缩和外形修顺，避免将拆分缝或挂钩引入通用版。输入网格已包含螺旋造型，不是从零生成螺旋的参数化源码。
@@ -42,17 +45,21 @@ python -m unittest -v check_variants    # 双版本结构回归
 
 ## 弧度连续性 · Continuity gate
 
-v46.1 修正开窗与夹爪交接处的轮廓。下图左为 v46.0，右为 v46.1，均由实际通用版 STL 正投影渲染。
+v46.2 修顺开窗上肩的横向凹陷和顶部反弯。下图左为 v46.1，右为 v46.2，均由实际通用版 STL 正投影渲染。
 
-![v46.0 left and v46.1 right](docs/rim-compare.png)
+![v46.1 left and v46.2 right](docs/rim-compare-v46.2.png)
 
 | 最差值 | 通用 | SYMFONISK | 上限 |
 |---|---:|---:|---:|
-| 高度差 mm | 0.0322 | 0.0322 | 0.15 |
-| 切线夹角 ° | 1.308 | 1.355 | 2 |
-| 纵剖面相邻 1 mm 弦转角 ° | 2.904 | 2.901 | 3 |
-| 纵剖面 1 mm 间隔曲率变化 mm⁻¹ | 0.02439 | 0.02475 | 0.025 |
-| 正侧视外轮廓转角 ° | 1.284 | 1.866 | 3 |
+| 高度差 mm | 0.0285 | 0.0322 | 0.15 |
+| 切线夹角 ° | 0.996 | 1.355 | 2 |
+| 纵剖面相邻 1 mm 弦转角 ° | 2.530 | 2.782 | 3 |
+| 纵剖面 1 mm 间隔曲率变化 mm⁻¹ | 0.02343 | 0.02453 | 0.025 |
+| 正侧视外轮廓转角 ° | 0.803 | 1.310 | 3 |
+| 横向最大有符号转角 ° | -0.468 | -0.586 | 0 |
+| 上沿相邻两段升高量的最大增量 mm | 0.0097 | 0.0200 | 0.025 |
+
+横向检查覆盖左右距中心 22…35 mm、Y=80…94 mm，每 0.5 mm 采样，向外相邻两段 2 mm 弦的转角为正即判为内凹。上沿在 Y=76…108 mm 按 2 mm 分段检查升高量，限制先变平再拱起的幅度。v46.1 通用版横向最大反转 17.89°，上沿增量 0.0407 mm，未通过新增检查。
 
 ![Unmounted continuity check](docs/Nautilus-unmounted.png)
 
