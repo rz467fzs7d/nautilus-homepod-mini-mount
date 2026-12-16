@@ -14,7 +14,27 @@ SEAM = 73.895005
 X = 68.33285
 OFF = [X - 146.087374, -48, 0.244995115]
 LIMITS = {"step_mm": 0.15, "tangent_deg": 2.0, "turn_deg": 3.0, "curvature_jump": 0.025}
-Y = np.arange(30.0, 95.01, 0.25)
+Y = np.arange(30.0, 100.01, 0.25)
+
+
+def silhouette(mesh, stations):
+    """Exact upper envelope of triangle edges intersecting each Y plane."""
+    triangles = mesh.triangles
+    triangles = triangles[triangles[:, :, 2].max(axis=1) > 150]
+    a = triangles.reshape(-1, 3)
+    b = np.roll(triangles, -1, axis=1).reshape(-1, 3)
+    rising = b[:, 1] > a[:, 1]
+    a, b = a[rising], b[rising]
+    heights = []
+    for y in stations:
+        valid = (a[:, 1] <= y) & (b[:, 1] >= y)
+        p, q = a[valid], b[valid]
+        if not len(p):
+            raise ValueError(f"No crown at Y={y}")
+        heights.append(
+            np.max(p[:, 2] + (q[:, 2] - p[:, 2]) * (y - p[:, 1]) / (q[:, 1] - p[:, 1]))
+        )
+    return np.array(heights)
 
 
 def profile(mesh, dx, Y=Y):
@@ -67,6 +87,40 @@ def failures(values):
     return [k for k, v in values.items() if not np.isfinite(v) or v > LIMITS[k]]
 
 
+def envelope_tests(mesh, ax):
+    checks = {}
+    for degrees in (0, -3, 3, -5, 5):
+        # Orthographic rotation around Y; the same Y stations remain comparable.
+        rotated = mesh.copy()
+        a = np.deg2rad(degrees)
+        x, _, z = mesh.vertices.T
+        rotated.vertices[:, 2] = (x - X) * np.sin(a) + z * np.cos(a)
+        stations = np.arange(80.0, 114.01 if degrees else 157.01, 0.25)
+        heights = silhouette(rotated, stations)
+        angles = np.degrees(np.arctan(heights[4:] - heights[:-4]))
+        turns = abs(angles[4:] - angles[:-4])
+        peak = int(np.argmax(turns))
+        bad = bool(turns[peak] > LIMITS["turn_deg"] or not np.all(np.isfinite(turns)))
+        checks[str(degrees)] = {
+            "turn_deg": float(turns[peak]),
+            "peak_y_mm": float(stations[peak + 4]),
+            "failed": bad,
+        }
+        ax.plot(
+            stations[4:-4],
+            turns,
+            color="#ce392a" if bad else None,
+            label=f"{degrees:+} deg",
+            alpha=0.85,
+        )
+    ax.axhline(LIMITS["turn_deg"], ls="--", color="#ce392a")
+    ax.axvline(98, ls=":", color="black")
+    ax.set_ylabel("Outline turn / deg")
+    ax.set_xlabel("Y / mm   |   Dotted line: original notch at Y=98 mm")
+    ax.legend(ncol=5, fontsize=8)
+    return checks
+
+
 def audit(path, expected_parts=None):
     path = Path(path)
     raw = tm.load(path)
@@ -81,9 +135,9 @@ def audit(path, expected_parts=None):
     if raw.body_count == 2:
         body, cover = sorted(raw.split(), key=lambda m: m.bounds[0, 0])
         mesh = tm.util.concatenate([body, cover.apply_translation(OFF)])
-    fig, axes = plt.subplots(3, 1, figsize=(11, 8), sharex=True)
+    fig, axes = plt.subplots(4, 1, figsize=(11, 10))
     data = {}
-    for dx in (-26, -22, -18, -16, -14, 14, 16, 18, 22, 26):
+    for dx in [*range(-26, -13), *range(14, 27)]:
         z = profile(mesh, dx)
         values, angle, bend = metrics(z)
         bad = failures(values)
@@ -107,11 +161,14 @@ def audit(path, expected_parts=None):
     axes[-1].set_xlabel(
         "Rear to front / mm   |   Teal: inner shoulders    Blue: outer shoulders    Red: failed section"
     )
-    bad = [k for k, d in data.items() if d["failed"]]
+    outlines = envelope_tests(mesh, axes[3])
+    bad = [k for k, d in data.items() if d["failed"]] + [
+        f"{k} deg" for k, d in outlines.items() if d["failed"]
+    ]
     worst = {k: float(max(d[k] for d in data.values())) for k in LIMITS}
     fig.suptitle(
         ("FAIL" if bad else "PASS")
-        + f"   /   {path.stem}    +    10 longitudinal sections",
+        + f"   /   {path.stem}    +    26 sections + 5 outlines",
         weight="bold",
         fontsize=17,
         color="#ce392a" if bad else "#086563",
@@ -127,11 +184,14 @@ def audit(path, expected_parts=None):
     fig.savefig(path.with_suffix(".png"), dpi=145)
     plt.close(fig)
     path.with_suffix(".json").write_text(
-        json.dumps({"limits": LIMITS, "worst": worst, "profiles": data}, indent=2)
+        json.dumps(
+            {"limits": LIMITS, "worst": worst, "profiles": data, "outlines": outlines},
+            indent=2,
+        )
     )
     print(worst)
     if bad:
-        raise ValueError(f"Continuity failed at offsets {bad} mm")
+        raise ValueError(f"Continuity failed at offsets or views: {bad}")
 
 
 if __name__ == "__main__":

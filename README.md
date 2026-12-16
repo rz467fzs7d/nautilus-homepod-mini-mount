@@ -16,9 +16,9 @@ A one-piece HomePod mini cradle for custom mounts and bases. The IKEA SYMFONISK 
 
 ![SYMFONISK variant](docs/mount.png)
 
-[下载 SYMFONISK STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-symfonisk.stl) · [剖面检查](docs/S45.1.png)
+[下载 SYMFONISK STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-symfonisk.stl) · [剖面检查](docs/Nautilus-symfonisk.png)
 
-适配本项目使用的 IKEA SYMFONISK 书架音响立柱。保留隐藏式挂钩、立柱孔、可拆后盖和绕柱走线。两个零件在同一个 STL 内，几何沿用 S45.1。请先核对自己的立柱规格。
+适配本项目使用的 IKEA SYMFONISK 书架音响立柱。保留隐藏式挂钩、立柱孔、可拆后盖和绕柱走线。两个零件在同一个 STL 内。请先核对自己的立柱规格。
 
 ## 构建与适配 · Build
 
@@ -42,24 +42,23 @@ python -m unittest -v check_variants    # 双版本结构回归
 
 ## 弧度连续性 · Continuity gate
 
-两版各取 10 条剖面。通用版没有接缝，在相同参考面上比较左右拟合结果。立柱版先把后盖还原到装配位置。数值为各项最差值。
+v46.1 修正开窗与夹爪交接处的轮廓。下图左为 v46.0，右为 v46.1，均由实际通用版 STL 正投影渲染。
 
-| 指标 | S45 对照 | 通用 | SYMFONISK | 上限 |
-|---|---:|---:|---:|---:|
-| 高度差 mm | 0.0252 | 0.0251 | 0.0251 | 0.15 |
-| 切线夹角 ° | 1.034 | 1.026 | 1.029 | 2 |
-| 相邻 1 mm 弦转角 ° | **12.918** | 2.173 | 2.187 | 3 |
-| 1 mm 间隔曲率变化 mm⁻¹ | **0.1281** | 0.0225 | 0.0225 | 0.025 |
+![v46.0 left and v46.1 right](docs/rim-compare.png)
+
+| 最差值 | 通用 | SYMFONISK | 上限 |
+|---|---:|---:|---:|
+| 高度差 mm | 0.0322 | 0.0322 | 0.15 |
+| 切线夹角 ° | 1.308 | 1.355 | 2 |
+| 纵剖面相邻 1 mm 弦转角 ° | 2.904 | 2.901 | 3 |
+| 纵剖面 1 mm 间隔曲率变化 mm⁻¹ | 0.02439 | 0.02475 | 0.025 |
+| 正侧视外轮廓转角 ° | 1.284 | 1.866 | 3 |
 
 ![Unmounted continuity check](docs/Nautilus-unmounted.png)
 
-<details><summary>对照：S45 原版未通过，展开查看红色剖面</summary>
+以圆托中心为基准，在左右各 14 至 26 mm 处每 1 mm 取纵剖面，沿 Y=30…100 mm 每 0.25 mm 取最上层交点。立柱版先装回后盖，通用版在相同参考面上测量。另以三角面边与各采样平面的最高交点检查正侧视外轮廓（Y=80…157 mm，不含末端圆头），以及 ±3°、±5° 开窗区投影（Y=80…114 mm），任一视角转角超过 3° 即失败。旧版在 Y=98 mm 处的正侧视转角为 23.48°。第四张图中的竖虚线标出旧版凹口位置。
 
-![S45 failing sections](docs/S45.png)
-
-</details>
-
-以圆托中心为基准，在左右各 14、16、18、22、26 mm 处取纵剖面，沿 Y=30…95 mm 每 0.25 mm 取最上层交点。虚线是参考面。接缝两侧 0.6…4.6 mm 分别拟合二次曲线，向分界线外推高度与切线。转角使用未经平滑的相邻 1 mm 弦；曲率使用 11 点二次局部拟合后的方向变化估计。任一剖面超限即以非零状态退出，PNG 和 JSON 给出结果。红色表示失败，蓝绿色表示通过。
+前三张图的竖虚线是参考面。接缝两侧 0.6…4.6 mm 分别拟合二次曲线，向分界线外推高度与切线。转角使用未经平滑的相邻 1 mm 弦；曲率使用 11 点二次局部拟合后的方向变化估计。任一剖面超限即以非零状态退出，PNG 和 JSON 给出结果。红色表示失败，蓝绿色表示通过。
 
 这是顶部及肩部的离散回归检查，不是全曲面 G2 证明。阈值是本项目的设计标准，不是制造公差。更改尺寸或摆盘坐标时也要核对检测区和装配变换。
 
