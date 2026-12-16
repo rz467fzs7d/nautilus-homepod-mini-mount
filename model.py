@@ -82,8 +82,9 @@ def sweep(pts, r, side=None):
     )
 
 
-def shoulders_and_pins():
-    m = tm.load(BASE)
+def shoulders_and_pins(stand):
+    base = BASE if stand else BASE.with_name("unmounted.stl")
+    m = tm.load(base)
     x, y, z = m.vertices.T.copy()
     dx = x - 68.33
     # Blend only the exposed shoulders. Lock the equator, saddle, pole and cover.
@@ -109,11 +110,11 @@ def shoulders_and_pins():
     print("lift", dz.max(), "side", side.max() * 1.18, "bounds", m.bounds)
     import manifold3d as md
 
-    assert m.is_volume and m.body_count == 2
+    assert m.is_volume and m.body_count == (2 if stand else 1)
     for c in m.split():
         a = md.Manifold(md.Mesh(c.vertices.astype("f"), c.faces.astype("uint32")))
         assert a.status() == md.Error.NoError
-    assert ((m.face_normals * tm.load(BASE).face_normals).sum(1) > 0).all()
+    assert ((m.face_normals * tm.load(base).face_normals).sum(1) > 0).all()
     # Match the crest to a smooth reference curve, without moving the interior.
     from scipy.interpolate import PchipInterpolator
 
@@ -136,8 +137,14 @@ def shoulders_and_pins():
         * smooth((148 - y) / 6)
         * (x < 122)
     )
-    ref = tm.load(BASE)
+    ref = tm.load(base)
     assert ((m.face_normals * ref.face_normals).sum(1) > 0).all()
+    if not stand:
+        m = tm.boolean.intersection(
+            [m, tm.creation.box([200, 200, 200]).apply_translation([90, 90, 100.45])],
+            engine="manifold",
+        )
+        return m.apply_translation([0, 0, -0.45])
     body, cover = sorted(m.split(), key=lambda p: p.bounds[0, 0])
     # Replace the four solid interference pins by guided pins with three narrow lands.
     face = 121.665005
@@ -192,8 +199,7 @@ def shoulders_and_pins():
     return m
 
 
-def recess_windows():
-    m = tm.load(root / "S39.stl")
+def recess_windows(m):
     before = m.copy()
     x, y, z = m.vertices.T.copy()
     dx, dz = x - 68.33285, z - 124.38164
@@ -223,17 +229,18 @@ def recess_windows():
         "flips",
         ((before.face_normals * m.face_normals).sum(1) <= 0).sum(),
     )
-    assert m.is_volume and m.body_count == 2
-    m.export(root / "S40.stl")
+    assert m.is_volume and m.body_count == before.body_count
+    if m.body_count == 2:
+        m.export(root / "S40.stl")
     return m
 
 
-def shape():
-    body, cover = sorted(
-        tm.load(root / "S40.stl").split(), key=lambda m: m.bounds[0, 0]
-    )
-    b = solid(body)
-    c = solid(cover.apply_translation(off))
+def shape(blank, stand):
+    if stand:
+        body, cover = sorted(blank.split(), key=lambda m: m.bounds[0, 0])
+        b, c = solid(body), solid(cover.apply_translation(off))
+    else:
+        b = solid(blank)
     # The visible crown stays round; the underside grows out gradually from the back.
     n = 192
     a = np.arange(n) * 2 * np.pi / n
@@ -308,24 +315,29 @@ def shape():
             for y in (-3, 56)
         ]
     )
-    lower = [(-11, 7), (11, 7), (11, 47), (0, 60), (-11, 47)]
-    upper = [(-18, 54), (12, 54), (12, 64), (0, 75), (-18, 68)]
-    rear = hull([(y, lower + upper) for y in (-34, 2)])
-    rear += hull([(y, [(-8, -5), (8, -5), (11, 28), (-11, 28)]) for y in (-26, 2)])
-    # Keep the four pin bosses and the matching seats.
-    protect = M()
-    for x in (-14.8, 14.8):
-        for z in (44.73164, 78.73164):
-            protect += (
-                M.cylinder(17, 5, 5, 56)
-                .rotate((-90, 0, 0))
-                .translate((X + x, Y - 6, z))
-            )
-    line = path(False)[0]
-    side = sweep(line[6:50], 6)
-    b = (b + seat) - ((chamber + passage + mouth + side) - protect)
-    c = c - ((rear + sweep(line[33:65], 5.6, "open")) - protect)
-    print("tool", seat.volume(), "body", b.volume(), "cover", c.volume(), flush=True)
+    if not stand:
+        # A straight connector path, independent of the stand and its rear cap.
+        duct = hull([(y, opening) for y in (-90, 61)])
+        parts_in = [(b + seat) - duct]
+    else:
+        lower = [(-11, 7), (11, 7), (11, 47), (0, 60), (-11, 47)]
+        upper = [(-18, 54), (12, 54), (12, 64), (0, 75), (-18, 68)]
+        rear = hull([(y, lower + upper) for y in (-34, 2)])
+        rear += hull([(y, [(-8, -5), (8, -5), (11, 28), (-11, 28)]) for y in (-26, 2)])
+        # Keep the four pin bosses and the matching seats.
+        protect = M()
+        for x in (-14.8, 14.8):
+            for z in (44.73164, 78.73164):
+                protect += (
+                    M.cylinder(17, 5, 5, 56)
+                    .rotate((-90, 0, 0))
+                    .translate((X + x, Y - 6, z))
+                )
+        line = path(False)[0]
+        side = sweep(line[6:50], 6)
+        b = (b + seat) - ((chamber + passage + mouth + side) - protect)
+        c = c - ((rear + sweep(line[33:65], 5.6, "open")) - protect)
+        parts_in = [b, c]
     parts = []
     lift = CubicSpline(
         np.arange(30, 97, 3),
@@ -356,7 +368,7 @@ def shape():
         ],
         bc_type="clamped",
     )
-    for i, part in enumerate([b, c]):
+    for i, part in enumerate(parts_in):
         assert part.status() == md.Error.NoError
         piece = mesh(part.simplify(0.002))
         x, y, z = piece.vertices.T
@@ -373,28 +385,49 @@ def shape():
         assert piece.is_volume and piece.body_count == 1
         parts.append(piece)
     m = tm.util.concatenate(parts)
-    m.export(root / "S45.stl")
-    result = tm.load(root / "S45.stl")
+    raw = root / ("S45.stl" if stand else "unmounted-raw.stl")
+    m.export(raw)
+    result = tm.load(raw)
     result.update_faces(result.area_faces > 0)
     result.remove_unreferenced_vertices()
-    result.export(root / "S45.stl")
-    result = tm.load(root / "S45.stl")
-    assert result.is_volume and result.body_count == 2
-    return result
+    result.export(raw)
+    assert tm.load(raw).is_volume
+    return raw
+
+
+def build(variant):
+    from continuity import audit
+    from fair import fair
+
+    stand = variant == "symfonisk"
+    m = shoulders_and_pins(stand)
+    m = recess_windows(tm.load(root / "S39.stl") if stand else m)
+    raw = shape(tm.load(root / "S40.stl") if stand else m, stand)
+    dest = root / f"Nautilus-{variant}.stl"
+    fair(raw, dest)
+    audit(dest, expected_parts=2 if stand else 1)
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--variant", choices=["unmounted", "symfonisk", "all"], default="unmounted"
+    )
+    parser.add_argument(
+        "--baseline", action="store_true", help="Build original S45 stand baseline only"
+    )
+    args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Enable Python assertions")
     root.mkdir(exist_ok=True)
-    shoulders_and_pins()
-    recess_windows()
-    shape()
-    import sys
-
-    if "--baseline" not in sys.argv:
-        from continuity import audit
-        from fair import fair
-
-        fair(root / "S45.stl")
-        audit(root / "S45.1.stl")
+    if args.baseline:
+        shoulders_and_pins(True)
+        recess_windows(tm.load(root / "S39.stl"))
+        shape(tm.load(root / "S40.stl"), True)
+    else:
+        for variant in (
+            ["unmounted", "symfonisk"] if args.variant == "all" else [args.variant]
+        ):
+            build(variant)

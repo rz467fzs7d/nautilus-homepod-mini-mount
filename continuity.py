@@ -67,13 +67,20 @@ def failures(values):
     return [k for k, v in values.items() if not np.isfinite(v) or v > LIMITS[k]]
 
 
-def audit(path):
+def audit(path, expected_parts=None):
     path = Path(path)
     raw = tm.load(path)
-    if not raw.is_volume or raw.body_count != 2 or np.any(raw.extents > 180):
-        raise ValueError("Expected two closed parts within 180 mm")
-    body, cover = sorted(raw.split(), key=lambda m: m.bounds[0, 0])
-    mesh = tm.util.concatenate([body, cover.apply_translation(OFF)])
+    if (
+        not raw.is_volume
+        or raw.body_count not in (1, 2)
+        or (expected_parts and raw.body_count != expected_parts)
+        or np.any(raw.extents > 180)
+    ):
+        raise ValueError("Expected the correct closed part count within 180 mm")
+    mesh = raw
+    if raw.body_count == 2:
+        body, cover = sorted(raw.split(), key=lambda m: m.bounds[0, 0])
+        mesh = tm.util.concatenate([body, cover.apply_translation(OFF)])
     fig, axes = plt.subplots(3, 1, figsize=(11, 8), sharex=True)
     data = {}
     for dx in (-26, -22, -18, -16, -14, 14, 16, 18, 22, 26):
@@ -90,9 +97,15 @@ def audit(path):
         ax.set_ylabel(title)
         ax.axvline(SEAM, ls="--", color="#c7791f")
         ax.grid(alpha=0.18)
-    axes[0].text(SEAM - 1, 141, "Cover seam", ha="right", color="#985200")
+    axes[0].text(
+        SEAM - 1,
+        141,
+        "Cover seam" if raw.body_count == 2 else "Reference plane",
+        ha="right",
+        color="#985200",
+    )
     axes[-1].set_xlabel(
-        "Rear to front / mm   |   Teal: across cover    Blue: outer shoulders    Red: failed section"
+        "Rear to front / mm   |   Teal: inner shoulders    Blue: outer shoulders    Red: failed section"
     )
     bad = [k for k, d in data.items() if d["failed"]]
     worst = {k: float(max(d[k] for d in data.values())) for k in LIMITS}

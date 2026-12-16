@@ -15,7 +15,7 @@ def ramp(x):
     return x * x * (3 - 2 * x)
 
 
-def refine(part):
+def refine(part, unmounted):
     # Split shared long crest edges on both adjacent triangles to avoid T-junctions.
     for _ in range(6):
         edges = part.edges_unique
@@ -23,9 +23,9 @@ def refine(part):
         x, y, z = pts.mean(axis=1).T
         keep = (
             (abs(x - X) < 34)
-            & (y > 75)
+            & (y > (36 if unmounted else 75))
             & (y < 102)
-            & (z > 151)
+            & (z > (138 if unmounted else 151))
             & (np.linalg.norm(pts[:, 0] - pts[:, 1], axis=1) > 0.55)
         )
         ids = part.edges_unique_inverse.reshape(-1, 3)
@@ -50,11 +50,16 @@ def refine(part):
     return part
 
 
-def fair(path):
+def fair(path, dest):
     path = Path(path)
-    body, cap = sorted(tm.load(path).split(), key=lambda m: m.bounds[0, 0])
-    cap.apply_translation(OFF)
-    whole = tm.util.concatenate([body, cap])
+    whole = tm.load(path)
+    cap = None
+    if whole.body_count == 2:
+        body, cap = sorted(whole.split(), key=lambda m: m.bounds[0, 0])
+        cap.apply_translation(OFF)
+        whole = tm.util.concatenate([body, cap])
+    else:
+        body = whole
     # Sample the crest past the end of the inspection interval to avoid end bias.
     ys = np.arange(30.0, 100.01, 0.25)
     xs = np.arange(13, 28.1, 1.0)
@@ -63,8 +68,8 @@ def fair(path):
     target = gaussian_filter1d(z, 16, axis=1, mode="nearest")
     src = RectBivariateSpline(xs, ys, z)
     dst = RectBivariateSpline(xs, ys, target)
-    body = refine(body)
-    for part in (body, cap):
+    body = refine(body, cap is None)
+    for part in [body]:
         x, y, h = part.vertices.T
         dx = abs(x - X)
         mask = (
@@ -82,12 +87,19 @@ def fair(path):
             * ramp(28 - dx)
             * ramp(1 - abs(src.ev(dx, y) - h))
         )
+        if cap is None:
+            # Without a cover joint, fair the continuous rear shoulder as well.
+            rear = (
+                ramp((y - 38) / 8)
+                * ramp((68 - y) / 8)
+                * ramp((dx - 13) / 3)
+                * ramp((28 - dx) / 4)
+            )
+            error = dst.ev(dx, y) - h
+            h += rear * ramp((1 - abs(error)) / 0.6) * error
         h += weight * delta
         print("max crest correction", abs(weight * delta).max())
-    cap.apply_translation(-np.array(OFF))
-    result = tm.util.concatenate([body, cap])
-    result.export(path.with_name("S45.1.stl"))
-
-
-if __name__ == "__main__":
-    fair("build/S45.stl")
+    if cap is not None:
+        cap.apply_translation(-np.array(OFF))
+        body = tm.util.concatenate([body, cap])
+    body.export(dest)

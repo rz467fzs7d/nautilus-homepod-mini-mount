@@ -1,25 +1,57 @@
-# Nautilus · HomePod mini
+# Nautilus HomePod mini Mount
 
-[![STL continuity](https://github.com/rz467fzs7d/nautilus-homepod-mini/actions/workflows/verify.yml/badge.svg)](https://github.com/rz467fzs7d/nautilus-homepod-mini/actions/workflows/verify.yml)
+[![STL continuity](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/actions/workflows/verify.yml/badge.svg)](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/actions/workflows/verify.yml)
 
-An openwork mount for a HomePod mini below an IKEA SYMFONISK bookshelf speaker. Two printable parts, a removable rear cover and a cable exit behind the post. Independent design, not affiliated with Apple or IKEA.
+A one-piece HomePod mini cradle for custom mounts and bases. The IKEA SYMFONISK stand is one optional application. Independent design, not affiliated with Apple or IKEA.
 
-![S45.1 mount, side and three-quarter views](docs/mount.png)
+## 通用一体版 · Unmounted
 
-[STL 下载 / Releases](https://github.com/rz467fzs7d/nautilus-homepod-mini/releases) · [构建源码](model.py) · [曲线检查](continuity.py)
+![One-piece shell, front and back](docs/unmounted.png)
 
-## 弧度连续性 / Continuity gate
+[下载通用 STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-unmounted.stl) · [剖面检查](docs/Nautilus-unmounted.png)
 
-卡口和圆托向后内收 10 mm 后，S45 的后盖接缝很小，但卡口根部出现局部急弯。S45.1 对肩部外表面加密、修顺，保留 43 mm 完整圆托和圆托下方走线通道。以下数据来自导出后重新加载的 STL，非设计控制点。
+默认版为一个封闭网格，无底座、挂钩、立柱孔、定位销或可拆后盖。保留波浪卡口、下托和完整的 43 mm 圆托，线材从圆托下方直通背面。它是二次设计的母体，不是能直接放稳的桌面底座。适配其他支架或独立底座时，建议从此版本开始。
 
-| 最差剖面指标 | S45 原版 | S45.1 修顺版 | 通过上限 |
-|---|---:|---:|---:|
-| 接缝高度差 mm | 0.0252 | 0.0251 | 0.15 |
-| 接缝切线夹角 ° | 1.034 | 1.029 | 2 |
-| 相邻 1 mm 弦转角 ° | **12.918** | 2.187 | 3 |
-| 1 mm 间隔曲率变化 mm⁻¹ | **0.1281** | 0.0225 | 0.025 |
+## 宜家立柱版 · SYMFONISK
 
-![S45.1 passing sections](docs/S45.1.png)
+![SYMFONISK variant](docs/mount.png)
+
+[下载 SYMFONISK STL](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount/releases/latest/download/Nautilus-symfonisk.stl) · [剖面检查](docs/S45.1.png)
+
+适配本项目使用的 IKEA SYMFONISK 书架音响立柱。保留隐藏式挂钩、立柱孔、可拆后盖和绕柱走线。两个零件在同一个 STL 内，几何沿用 S45.1。请先核对自己的立柱规格。
+
+## 构建与适配 · Build
+
+Python 3.12，单位 mm。仓库根目录执行：
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest -v
+python model.py                         # 默认：无安装结构
+python model.py --variant symfonisk     # 仅立柱版
+python model.py --variant all           # 两版一起构建
+python -m unittest -v check_variants    # 双版本结构回归
+```
+
+- [model.py](model.py) 的通用输入是带下托、未经立柱切割的 [unmounted.stl](assets/unmounted.stl)。宜家分支从已加工的 [S37 网格](assets/base.stl) 起步。两者共用肩部、窗口、圆托、10 mm 内缩和外形修顺，避免将拆分缝或挂钩引入通用版。输入网格已包含螺旋造型，不是从零生成螺旋的参数化源码。
+- [fair.py](fair.py) 加密和修顺外肩。[continuity.py](continuity.py) 从最终 STL 重新采样，输出同名 PNG 和 JSON。产物在 `build/Nautilus-{unmounted,symfonisk}.*`。可用 `python continuity.py build/Nautilus-unmounted.stl` 独立检查。
+- 新适配件：以生成的通用 STL 为输入，+Y 面向听者，+Z 向上，圆托轴线 X=68.333、Z=124.382。保留 X=68.333、Z=94 处沿 Y 的 17 × 9 mm 插头净空。接口尺寸和承重需自行实测。检查脚本假定原坐标和排版，并非任意支架的通用检测器。
+- 仅重建历史对照件：`python model.py --baseline`，再运行 `python continuity.py build/S45.stl` 应失败。
+
+## 弧度连续性 · Continuity gate
+
+两版各取 10 条剖面。通用版没有接缝，在相同参考面上比较左右拟合结果。立柱版先把后盖还原到装配位置。数值为各项最差值。
+
+| 指标 | S45 对照 | 通用 | SYMFONISK | 上限 |
+|---|---:|---:|---:|---:|
+| 高度差 mm | 0.0252 | 0.0251 | 0.0251 | 0.15 |
+| 切线夹角 ° | 1.034 | 1.026 | 1.029 | 2 |
+| 相邻 1 mm 弦转角 ° | **12.918** | 2.173 | 2.187 | 3 |
+| 1 mm 间隔曲率变化 mm⁻¹ | **0.1281** | 0.0225 | 0.0225 | 0.025 |
+
+![Unmounted continuity check](docs/Nautilus-unmounted.png)
 
 <details><summary>对照：S45 原版未通过，展开查看红色剖面</summary>
 
@@ -27,29 +59,13 @@ An openwork mount for a HomePod mini below an IKEA SYMFONISK bookshelf speaker. 
 
 </details>
 
-检查时将后盖移回装配位置。以圆托中心为基准，在左右各 14、16、18、22、26 mm 处取纵剖面，沿 Y=30…95 mm 每 0.25 mm 取最上层交点。虚线是后盖分界。接缝两侧 0.6…4.6 mm 分别拟合二次曲线，向分界线外推高度与切线。转角使用未经平滑的相邻 1 mm 弦；曲率使用 11 点二次局部拟合后的方向变化估计。任一剖面超限即以非零状态退出，PNG 和 JSON 给出结果。红色表示失败，蓝绿色表示通过。
+以圆托中心为基准，在左右各 14、16、18、22、26 mm 处取纵剖面，沿 Y=30…95 mm 每 0.25 mm 取最上层交点。虚线是参考面。接缝两侧 0.6…4.6 mm 分别拟合二次曲线，向分界线外推高度与切线。转角使用未经平滑的相邻 1 mm 弦；曲率使用 11 点二次局部拟合后的方向变化估计。任一剖面超限即以非零状态退出，PNG 和 JSON 给出结果。红色表示失败，蓝绿色表示通过。
 
 这是顶部及肩部的离散回归检查，不是全曲面 G2 证明。阈值是本项目的设计标准，不是制造公差。更改尺寸或摆盘坐标时也要核对检测区和装配变换。
 
-## Build / 本地构建
-
-Python 3.12，毫米，仓库根目录执行：
-
-```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest -v
-python model.py
-```
-
-1. 输入为自制 [S37 基础网格](assets/base.stl)，已包含螺旋、挂装结构和夹爪。构建从这个网格开始，不含更早的造型历史或第三方音响模型。
-2. `model.py` 重建 S39 肩部、导向销和后盖，S40 窗口内壁，再生成 S45 圆托、线槽及整体内缩。仅需原版时运行 `python model.py --baseline`。
-3. `fair.py` 细分肩部外网格并按纵向剖面修顺，生成 `build/S45.1.stl`。两个零件已排在同一 STL 中，未缩放。
-4. `continuity.py` 重新读入网格，检查体积、部件数、180 mm 包围盒和上述剖面。结果在 `build/S45.1.png` 与 `build/S45.1.json`。可独立运行 `python continuity.py build/S45.1.stl`。运行 `python continuity.py build/S45.stl` 应失败，是保留的反例。
 
 ## 打印与许可
 
-S45.1 是数字样件，未实打印验证。导入后按自己的机器重新切片，核查卡爪和走线口支撑、立柱配合与承重；不要将几何通过当作安装强度保证。仓库不提供打印机配置或 G-code。
+两个版本都是数字样件，未实打印验证。导入后按自己的机器重新切片，核查卡爪和走线口支撑、立柱配合与承重；不要将几何通过当作安装强度保证。仓库不提供打印机配置或 G-code。
 
 Code: [MIT](LICENSE). Model geometry, meshes and renders: [CC BY-NC 4.0](assets/LICENSE.md). 模型允许署名、非商业分享和改作，修改时请注明。

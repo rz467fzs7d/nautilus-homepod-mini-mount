@@ -6,5 +6,5 @@ generated model files and renders are licensed under the
 [Legal code](https://creativecommons.org/licenses/by-nc/4.0/legalcode).
 
 For noncommercial use, credit rz467fzs7d, link to the
-[project](https://github.com/rz467fzs7d/nautilus-homepod-mini) and license,
+[project](https://github.com/rz467fzs7d/nautilus-homepod-mini-mount) and license,
 and indicate modifications. The MIT code license does not cover the model.
